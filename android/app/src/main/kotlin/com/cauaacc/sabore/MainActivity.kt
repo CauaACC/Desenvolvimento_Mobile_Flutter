@@ -1,4 +1,4 @@
-package com.cauaacc.fit_app
+package com.cauaacc.sabore
 
 import io.flutter.embedding.android.FlutterActivity
 

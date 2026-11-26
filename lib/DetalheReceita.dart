@@ -1,7 +1,10 @@
 // ignore_for_file: file_names
 
 import 'package:flutter/material.dart';
-import 'package:fit_app/Receita.dart';
+
+import 'package:sabore/FavoritosStore.dart';
+import 'package:sabore/Receita.dart';
+import 'package:sabore/Tema.dart';
 
 class DetalheReceita extends StatelessWidget {
   const DetalheReceita({super.key});
@@ -9,155 +12,347 @@ class DetalheReceita extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final receita = ModalRoute.of(context)!.settings.arguments as Receita;
+    final store = FavoritosStore.instance;
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: Text(receita.nome),
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
+        title: const Text('Receita'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [
+          ListenableBuilder(
+            listenable: store,
+            builder: (context, _) {
+              final favorito = store.contem(receita.id);
+              return IconButton(
+                tooltip:
+                    favorito ? 'Remover dos favoritos' : 'Salvar nos favoritos',
+                onPressed: () => store.alternar(receita),
+                icon: Icon(
+                  favorito ? Icons.favorite : Icons.favorite_border,
+                  color: favorito ? Tema.vermelho : Tema.verdeEscuro,
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.deepOrange.shade50,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.deepOrange),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Capa(url: receita.imagemUrl),
+              const SizedBox(height: 20),
+              Text(
+                receita.nome,
+                style: Theme.of(context).textTheme.headlineLarge,
               ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundColor: Colors.deepOrange,
-                    child: Icon(receita.icone, color: Colors.white, size: 32),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          receita.nome,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          "${receita.categoria} · ${receita.tempoMinutos} minutos",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 6),
+              _Subtitulo(receita: receita),
+              const SizedBox(height: 16),
+              _LinhaChips(receita: receita, store: store),
+              const SizedBox(height: 24),
+              const _TituloSecao(titulo: 'Ingredientes'),
+              const SizedBox(height: 8),
+              _ListaIngredientes(itens: receita.ingredientes),
+              const SizedBox(height: 24),
+              const _TituloSecao(titulo: 'Modo de preparo'),
+              const SizedBox(height: 8),
+              _ListaPassos(itens: receita.instrucoes),
+              const SizedBox(height: 16),
+              const Text(
+                'Role para ler todos os ingredientes e passos.',
+                style: TextStyle(color: Tema.textoSecundario, fontSize: 12),
               ),
-            ),
-            const SizedBox(height: 20),
-            _Secao(
-              titulo: "Ingredientes",
-              icone: Icons.shopping_basket,
-              corBorda: Colors.teal,
-              corFundo: Colors.teal.shade50,
-              itens: receita.ingredientes,
-              numerado: false,
-            ),
-            const SizedBox(height: 20),
-            _Secao(
-              titulo: "Modo de preparo",
-              icone: Icons.menu_book,
-              corBorda: Colors.blue,
-              corFundo: Colors.blue.shade50,
-              itens: receita.preparo,
-              numerado: true,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Secao extends StatelessWidget {
-  final String titulo;
-  final IconData icone;
-  final Color corBorda;
-  final Color corFundo;
-  final List<String> itens;
-  final bool numerado;
+class _Capa extends StatelessWidget {
+  final String? url;
 
-  const _Secao({
-    required this.titulo,
-    required this.icone,
-    required this.corBorda,
-    required this.corFundo,
-    required this.itens,
-    required this.numerado,
-  });
+  const _Capa({required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: 16 / 10,
+        child: Container(
+          color: Tema.verdeClaro,
+          child: _conteudo(),
+        ),
+      ),
+    );
+  }
+
+  Widget _conteudo() {
+    final link = url;
+    if (link == null || link.isEmpty) {
+      return const _CapaFallback();
+    }
+    return Image.network(
+      link,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, progresso) {
+        if (progresso == null) return child;
+        return const Center(
+          child: CircularProgressIndicator(color: Tema.verdeEscuro),
+        );
+      },
+      errorBuilder: (context, error, stack) => const _CapaFallback(),
+    );
+  }
+}
+
+class _CapaFallback extends StatelessWidget {
+  const _CapaFallback();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Icon(
+        Icons.restaurant_menu,
+        size: 64,
+        color: Tema.verdeEscuro,
+      ),
+    );
+  }
+}
+
+class _Subtitulo extends StatelessWidget {
+  final Receita receita;
+
+  const _Subtitulo({required this.receita});
+
+  @override
+  Widget build(BuildContext context) {
+    final partes = <String>[];
+    final cozinha = receita.cozinha;
+    if (cozinha != null && cozinha.isNotEmpty) partes.add(cozinha);
+    final dificuldade = receita.dificuldade;
+    if (dificuldade != null && dificuldade.isNotEmpty) partes.add(dificuldade);
+    final avaliacao = receita.avaliacao;
+    if (avaliacao != null) {
+      partes.add('${avaliacao.toStringAsFixed(1).replaceAll('.', ',')} / 5');
+    }
+    if (partes.isEmpty) return const SizedBox.shrink();
+    return Text(
+      partes.join(' • '),
+      style: const TextStyle(color: Tema.textoSecundario, fontSize: 14),
+    );
+  }
+}
+
+class _LinhaChips extends StatelessWidget {
+  final Receita receita;
+  final FavoritosStore store;
+
+  const _LinhaChips({required this.receita, required this.store});
+
+  @override
+  Widget build(BuildContext context) {
+    final tempo = receita.tempoTotalMin;
+    final porcoes = receita.porcoes;
+
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final favorito = store.contem(receita.id);
+        final chips = <Widget>[];
+        if (tempo != null && tempo > 0) {
+          chips.add(_ChipInfo(
+            destaque: '$tempo min',
+            legenda: 'tempo total',
+          ));
+        }
+        if (porcoes != null && porcoes > 0) {
+          chips.add(_ChipInfo(
+            destaque: '$porcoes',
+            legenda: porcoes == 1 ? 'porção' : 'porções',
+          ));
+        }
+        chips.add(_ChipInfo(
+          destaque: favorito ? 'Salva' : 'Salvar',
+          legenda: favorito ? 'nos favoritos' : 'nos favoritos',
+        ));
+        return Row(
+          children: [
+            for (var i = 0; i < chips.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(child: chips[i]),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ChipInfo extends StatelessWidget {
+  final String destaque;
+  final String legenda;
+
+  const _ChipInfo({required this.destaque, required this.legenda});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
       decoration: BoxDecoration(
-        color: corFundo,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: corBorda),
+        color: Tema.verdeClaro,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(icone, color: corBorda),
-              const SizedBox(width: 8),
-              Text(
-                titulo,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          Text(
+            destaque,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: Tema.verdeEscuro,
+            ),
           ),
-          const SizedBox(height: 12),
-          for (int i = 0; i < itens.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 24,
+          const SizedBox(height: 2),
+          Text(
+            legenda,
+            style: const TextStyle(fontSize: 12, color: Tema.verdeEscuro),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TituloSecao extends StatelessWidget {
+  final String titulo;
+
+  const _TituloSecao({required this.titulo});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      titulo,
+      style: const TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+        color: Tema.verdeEscuro,
+      ),
+    );
+  }
+}
+
+class _ListaIngredientes extends StatelessWidget {
+  final List<String> itens;
+
+  const _ListaIngredientes({required this.itens});
+
+  @override
+  Widget build(BuildContext context) {
+    if (itens.isEmpty) {
+      return const Text(
+        'Ingredientes não informados.',
+        style: TextStyle(color: Tema.textoSecundario),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final item in itens)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 6, right: 10),
+                  child: Icon(
+                    Icons.circle,
+                    size: 6,
+                    color: Tema.verdeEscuro,
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    item,
+                    style: const TextStyle(fontSize: 15, color: Tema.verdeEscuro),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ListaPassos extends StatelessWidget {
+  final List<String> itens;
+
+  const _ListaPassos({required this.itens});
+
+  @override
+  Widget build(BuildContext context) {
+    if (itens.isEmpty) {
+      return const Text(
+        'Instruções não informadas.',
+        style: TextStyle(color: Tema.textoSecundario),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < itens.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Tema.verdeEscuro,
+                  ),
+                  child: Text(
+                    '${i + 1}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      numerado ? "${i + 1}." : "•",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: corBorda,
+                      itens[i],
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: Tema.verdeEscuro,
                       ),
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      itens[i],
-                      style: const TextStyle(fontSize: 15),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

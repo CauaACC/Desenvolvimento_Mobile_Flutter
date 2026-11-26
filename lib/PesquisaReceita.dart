@@ -1,7 +1,12 @@
 // ignore_for_file: file_names
 
 import 'package:flutter/material.dart';
-import 'package:fit_app/Receita.dart';
+
+import 'package:sabore/ApiService.dart';
+import 'package:sabore/CartaoReceita.dart';
+import 'package:sabore/HomePage.dart';
+import 'package:sabore/Receita.dart';
+import 'package:sabore/Tema.dart';
 
 class PesquisaReceita extends StatefulWidget {
   const PesquisaReceita({super.key});
@@ -11,11 +16,15 @@ class PesquisaReceita extends StatefulWidget {
 }
 
 class _PesquisaReceitaState extends State<PesquisaReceita> {
+  final ApiService _api = ApiService();
   final TextEditingController _controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
   String? _erro;
-  String? _termoPesquisado;
+  String? _termoAtual;
+  List<Receita>? _resultados;
+  bool _carregando = false;
+  String? _erroApi;
 
   @override
   void dispose() {
@@ -24,218 +33,271 @@ class _PesquisaReceitaState extends State<PesquisaReceita> {
     super.dispose();
   }
 
-  void _pesquisar() {
-    final texto = _controller.text;
-    final termo = texto.trim();
+  Future<void> _pesquisar() async {
+    if (_carregando) return;
 
+    final termo = _controller.text.trim();
     if (termo.isEmpty) {
       setState(() {
-        _erro =
-            "Digite o nome da receita (não pode ficar vazio ou apenas com espaços).";
-        _termoPesquisado = null;
+        _erro = 'Digite um nome para pesquisar.';
+        _termoAtual = null;
+        _resultados = null;
+        _erroApi = null;
       });
       _focusNode.requestFocus();
       return;
     }
 
+    FocusScope.of(context).unfocus();
     setState(() {
       _erro = null;
-      _termoPesquisado = termo;
+      _termoAtual = termo;
+      _carregando = true;
+      _erroApi = null;
     });
-    FocusScope.of(context).unfocus();
+
+    try {
+      final resultados = await _api.pesquisarReceitas(termo);
+      if (!mounted) return;
+      setState(() {
+        _resultados = resultados;
+        _carregando = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _carregando = false;
+        _erroApi = e.mensagem;
+        _resultados = null;
+      });
+    }
   }
 
-  void _novaConsulta() {
+  void _limparPesquisa() {
     _controller.clear();
     setState(() {
       _erro = null;
-      _termoPesquisado = null;
+      _termoAtual = null;
+      _resultados = null;
+      _erroApi = null;
     });
     _focusNode.requestFocus();
   }
 
+  void _verTodas() {
+    Navigator.of(context).pop();
+  }
+
+  void _abrirDetalhe(Receita receita) {
+    Navigator.of(context).pushNamed('/detalhe', arguments: receita);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final termo = _termoPesquisado;
-    final resultados = termo == null
-        ? const <Receita>[]
-        : receitas
-            .where((r) => r.nome.toLowerCase().contains(termo.toLowerCase()))
-            .toList();
-
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: const Text("Pesquisar Receita"),
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
+        title: const Text('Pesquisar receitas'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    "Buscar Receita",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_termoAtual == null && !_carregando)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'Qual receita você procura?',
+                    style: Theme.of(context).textTheme.headlineMedium,
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _pesquisar(),
-                    decoration: InputDecoration(
-                      labelText: "Nome da receita",
-                      hintText: "Ex.: Panqueca de banana",
-                      prefixIcon: const Icon(Icons.search),
-                      border: const OutlineInputBorder(),
-                      errorText: _erro,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _pesquisar,
-                          icon: const Icon(Icons.search),
-                          label: const Text("Pesquisar"),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.deepOrange,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _novaConsulta,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text("Nova consulta"),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.deepOrange,
-                            side: const BorderSide(color: Colors.deepOrange),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (termo != null)
-              _ResultadoPesquisa(termo: termo, resultados: resultados),
-          ],
+                ),
+              _formulario(context),
+              const SizedBox(height: 20),
+              _corpo(context),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _formulario(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Nome da receita',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: Tema.verdeEscuro,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _controller,
+          focusNode: _focusNode,
+          enabled: !_carregando,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _pesquisar(),
+          decoration: InputDecoration(
+            hintText: 'Buscar pelo nome',
+            prefixIcon: const Icon(Icons.search, color: Tema.textoSecundario),
+            errorText: _erro,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _carregando ? null : _pesquisar,
+            child: _carregando
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Pesquisar'),
+          ),
+        ),
+        if (_termoAtual == null && _erro == null) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'Você pode buscar por parte do nome da receita.',
+            style: TextStyle(color: Tema.textoSecundario, fontSize: 13),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _corpo(BuildContext context) {
+    if (_carregando) {
+      return const CarregandoReceitas();
+    }
+    if (_erroApi != null) {
+      return ErroCarregamento(
+        mensagem: _erroApi!,
+        aoTentarNovamente: _pesquisar,
+      );
+    }
+    final termo = _termoAtual;
+    final resultados = _resultados;
+    if (termo == null || resultados == null) {
+      return const SizedBox.shrink();
+    }
+    if (resultados.isEmpty) {
+      return _SemResultados(
+        aoAlterarPesquisa: () => _focusNode.requestFocus(),
+        aoVerTodas: _verTodas,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Resultados para "$termo"',
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: Tema.verdeEscuro,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Toque na receita para ver o preparo.',
+          style: TextStyle(color: Tema.textoSecundario),
+        ),
+        const SizedBox(height: 12),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: resultados.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final receita = resultados[index];
+            return CartaoReceita(
+              receita: receita,
+              aoTocar: () => _abrirDetalhe(receita),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton(
+          onPressed: _limparPesquisa,
+          child: const Text('Limpar pesquisa'),
+        ),
+      ],
+    );
+  }
 }
 
-class _ResultadoPesquisa extends StatelessWidget {
-  final String termo;
-  final List<Receita> resultados;
+class _SemResultados extends StatelessWidget {
+  final VoidCallback aoAlterarPesquisa;
+  final VoidCallback aoVerTodas;
 
-  const _ResultadoPesquisa({
-    required this.termo,
-    required this.resultados,
+  const _SemResultados({
+    required this.aoAlterarPesquisa,
+    required this.aoVerTodas,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.teal.shade50,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.teal),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.restaurant_menu, color: Colors.teal),
-              SizedBox(width: 8),
-              Text(
-                "Resultado",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ],
+          Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: Tema.verdeClaro,
+            ),
+            child: const Icon(Icons.search, color: Tema.verdeEscuro),
           ),
-          const SizedBox(height: 12),
-          Text(
-            "Termo pesquisado: \"$termo\"",
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          const SizedBox(height: 16),
+          const Text(
+            'Nenhum resultado',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: Tema.verdeEscuro,
+            ),
           ),
-          const SizedBox(height: 12),
-          if (resultados.isEmpty)
-            const Text(
-              "Nenhuma receita encontrada com esse nome.",
-              style: TextStyle(fontSize: 14, color: Colors.black54),
-            )
-          else
-            for (final receita in resultados)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    Navigator.of(context)
-                        .pushNamed("/detalhe", arguments: receita);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.teal.shade200),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(receita.icone, color: Colors.teal),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                receita.nome,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                "${receita.categoria} · ${receita.tempoMinutos} min",
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.black54,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right, color: Colors.teal),
-                      ],
-                    ),
-                  ),
-                ),
+          const SizedBox(height: 8),
+          const Text(
+            'Não encontramos receitas para esse nome. Tente outro termo.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Tema.textoSecundario),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: aoAlterarPesquisa,
+              child: const Text('Alterar pesquisa'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: aoVerTodas,
+            child: const Text(
+              'Ver todas as receitas',
+              style: TextStyle(
+                color: Tema.verdeEscuro,
+                fontWeight: FontWeight.w700,
               ),
+            ),
+          ),
         ],
       ),
     );

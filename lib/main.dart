@@ -1,4 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:fit_app/Principal.dart';
+import 'package:sabore/Principal.dart';
 
 void main() => runApp(const Principal());

@@ -1,216 +1,132 @@
-// ignore_for_file: file_names, prefer_const_constructors, prefer_const_literals_to_create_immutables
+// ignore_for_file: file_names
 
 import 'package:flutter/material.dart';
-import 'package:fit_app/Receita.dart';
 
-class HomePage extends StatelessWidget {
+import 'package:sabore/ApiService.dart';
+import 'package:sabore/CartaoReceita.dart';
+import 'package:sabore/FavoritasReceitas.dart';
+import 'package:sabore/Receita.dart';
+import 'package:sabore/Tema.dart';
+
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final destaque = receitas.firstWhere((r) => r.nome == "Lasanha à Bolonhesa");
-    final favoritas = receitas.where((r) => r.favorita).toList();
+  State<HomePage> createState() => _HomePageState();
+}
 
+class _HomePageState extends State<HomePage> {
+  int _abaAtual = 0;
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
-      appBar: AppBar(
-        title: const Text("receitas.app"),
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
-        actions: const [
-          Icon(Icons.restaurant_menu),
-          SizedBox(width: 16),
+      body: SafeArea(
+        child: IndexedStack(
+          index: _abaAtual,
+          children: [
+            const _AbaExplorar(),
+            FavoritasReceitas(
+              aoIrParaExplorar: () => setState(() => _abaAtual = 0),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _abaAtual,
+        onTap: (indice) => setState(() => _abaAtual = indice),
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.search),
+            label: 'Explorar',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.favorite_border),
+            activeIcon: Icon(Icons.favorite),
+            label: 'Favoritos',
+          ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+    );
+  }
+}
+
+class _AbaExplorar extends StatefulWidget {
+  const _AbaExplorar();
+
+  @override
+  State<_AbaExplorar> createState() => _AbaExplorarState();
+}
+
+class _AbaExplorarState extends State<_AbaExplorar> {
+  final ApiService _api = ApiService();
+
+  Future<List<Receita>>? _futuro;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar();
+  }
+
+  void _carregar() {
+    setState(() {
+      _futuro = _api.listarReceitas();
+    });
+  }
+
+  void _abrirPesquisa() {
+    Navigator.of(context).pushNamed('/pesquisa');
+  }
+
+  void _abrirDetalhe(Receita receita) {
+    Navigator.of(context).pushNamed('/detalhe', arguments: receita);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      color: Tema.verdeEscuro,
+      onRefresh: () async => _carregar(),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.deepOrange.shade50,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.deepOrange),
-              ),
-              child: Row(
-                children: [
-                  const CircleAvatar(
-                    radius: 32,
-                    backgroundColor: Colors.deepOrange,
-                    child: Icon(Icons.ramen_dining, color: Colors.white, size: 32),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          "Olá, Cauã!",
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 4),
-                        Text(
-                          "O que vamos cozinhar hoje?",
-                          style: TextStyle(fontSize: 14, color: Colors.black54),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+            const CabecalhoSabore(),
+            const SizedBox(height: 16),
+            Text('Receitas', style: Theme.of(context).textTheme.headlineLarge),
+            const SizedBox(height: 4),
+            const Text(
+              'Pesquise uma receita pelo nome.',
+              style: TextStyle(color: Tema.textoSecundario),
+            ),
+            const SizedBox(height: 16),
+            _CampoAbrirPesquisa(aoTocar: _abrirPesquisa),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _abrirPesquisa,
+                child: const Text('Buscar receitas'),
               ),
             ),
-            const SizedBox(height: 20),
-            InkWell(
-              onTap: () {
-                Navigator.of(context).pushNamed("/pesquisa");
-              },
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.deepOrange,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: const [
-                    Icon(Icons.search, color: Colors.white),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        "Pesquisar Receita",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, color: Colors.white),
-                  ],
-                ),
-              ),
+            const SizedBox(height: 24),
+            Text(
+              'Receitas disponíveis',
+              style: Theme.of(context).textTheme.headlineMedium,
             ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "Categorias",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: const [
-                      _Categoria(icone: Icons.cake, rotulo: "Doces"),
-                      _Categoria(icone: Icons.lunch_dining, rotulo: "Salgadas"),
-                      _Categoria(icone: Icons.local_drink, rotulo: "Bebidas"),
-                      _Categoria(icone: Icons.eco, rotulo: "Vegano"),
-                    ],
-                  ),
-                ],
-              ),
+            const SizedBox(height: 4),
+            const Text(
+              'Selecione uma receita para ver o preparo.',
+              style: TextStyle(color: Tema.textoSecundario),
             ),
-            const SizedBox(height: 20),
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                Navigator.of(context)
-                    .pushNamed("/detalhe", arguments: destaque);
-              },
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.teal.shade50,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.teal),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(Icons.star, color: Colors.teal),
-                        SizedBox(width: 8),
-                        Text(
-                          "Receita em Destaque",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      destaque.nome,
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      "${destaque.ingredientes.length} ingredientes · ${destaque.tempoMinutos} minutos",
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.black54,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                Navigator.of(context).pushNamed("/favoritas");
-              },
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.blue),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(Icons.favorite, color: Colors.blue),
-                        SizedBox(width: 8),
-                        Text(
-                          "Favoritas da Semana",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text("${favoritas.length} receitas salvas"),
-                    const SizedBox(height: 8),
-                    Text(
-                      favoritas.map((r) => r.nome).join(", "),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: Colors.black54,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            const SizedBox(height: 12),
+            _ConteudoExplorar(
+              futuro: _futuro,
+              aoTentarNovamente: _carregar,
+              aoAbrirDetalhe: _abrirDetalhe,
             ),
           ],
         ),
@@ -219,34 +135,259 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class _Categoria extends StatelessWidget {
-  final IconData icone;
-  final String rotulo;
+class CabecalhoSabore extends StatelessWidget {
+  const CabecalhoSabore({super.key});
 
-  const _Categoria({
-    required this.icone,
-    required this.rotulo,
-  });
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Saborê',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 8),
+        const Divider(color: Tema.cinzaBorda, height: 1),
+      ],
+    );
+  }
+}
+
+class _CampoAbrirPesquisa extends StatelessWidget {
+  final VoidCallback aoTocar;
+
+  const _CampoAbrirPesquisa({required this.aoTocar});
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: () {
-        Navigator.of(context).pushNamed("/categoria", arguments: rotulo);
-      },
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
+      onTap: aoTocar,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Tema.cinzaBorda),
+        ),
+        child: const Row(
           children: [
-            Icon(icone, size: 32, color: Colors.deepOrange),
-            const SizedBox(height: 8),
+            Icon(Icons.search, color: Tema.textoSecundario),
+            SizedBox(width: 12),
             Text(
-              rotulo,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              'Buscar pelo nome',
+              style: TextStyle(color: Tema.textoSecundario, fontSize: 15),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ConteudoExplorar extends StatelessWidget {
+  final Future<List<Receita>>? futuro;
+  final VoidCallback aoTentarNovamente;
+  final void Function(Receita) aoAbrirDetalhe;
+
+  const _ConteudoExplorar({
+    required this.futuro,
+    required this.aoTentarNovamente,
+    required this.aoAbrirDetalhe,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Receita>>(
+      future: futuro,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const CarregandoReceitas();
+        }
+        if (snapshot.hasError) {
+          return ErroCarregamento(
+            mensagem: snapshot.error is ApiException
+                ? (snapshot.error as ApiException).mensagem
+                : 'Não foi possível carregar as receitas.',
+            aoTentarNovamente: aoTentarNovamente,
+          );
+        }
+        final receitas = snapshot.data ?? const <Receita>[];
+        if (receitas.isEmpty) {
+          return const _ListaVazia(
+            mensagem: 'Nenhuma receita disponível no momento.',
+          );
+        }
+        return ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: receitas.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final receita = receitas[index];
+            return CartaoReceita(
+              receita: receita,
+              aoTocar: () => aoAbrirDetalhe(receita),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _ListaVazia extends StatelessWidget {
+  final String mensagem;
+
+  const _ListaVazia({required this.mensagem});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Center(
+        child: Text(
+          mensagem,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Tema.textoSecundario),
+        ),
+      ),
+    );
+  }
+}
+
+class CarregandoReceitas extends StatelessWidget {
+  const CarregandoReceitas({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      children: [
+        _EsqueletoCartao(),
+        SizedBox(height: 12),
+        _EsqueletoCartao(),
+        SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Tema.verdeEscuro,
+              ),
+            ),
+            SizedBox(width: 12),
+            Text(
+              'Carregando receitas…',
+              style: TextStyle(color: Tema.textoSecundario),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _EsqueletoCartao extends StatelessWidget {
+  const _EsqueletoCartao();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Tema.cinzaBorda),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: Tema.verdeClaro,
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 14,
+                  width: 180,
+                  color: Tema.verdeClaro,
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 10,
+                  width: 120,
+                  color: Tema.verdeClaro,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ErroCarregamento extends StatelessWidget {
+  final String mensagem;
+  final VoidCallback aoTentarNovamente;
+
+  const ErroCarregamento({
+    super.key,
+    required this.mensagem,
+    required this.aoTentarNovamente,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: Tema.verdeClaro,
+            ),
+            child: const Icon(Icons.priority_high, color: Tema.verdeEscuro),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Não foi possível carregar as receitas.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: Tema.verdeEscuro,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            mensagem,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Tema.textoSecundario),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: aoTentarNovamente,
+              child: const Text('Tentar novamente'),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:fit_app/Principal.dart';
+import 'package:sabore/Principal.dart';
 
 void main() {
-  testWidgets('HomePage renders greeting', (WidgetTester tester) async {
+  testWidgets('HomePage mostra identidade do Saborê', (tester) async {
     await tester.pumpWidget(const Principal());
-    expect(find.text('fit.app'), findsOneWidget);
-    expect(find.text('Olá, Cauã!'), findsOneWidget);
+    await tester.pump();
+    expect(find.text('Saborê'), findsOneWidget);
+    expect(find.text('Receitas'), findsOneWidget);
+    expect(find.text('Buscar receitas'), findsOneWidget);
   });
 }
